@@ -360,3 +360,6 @@ data/intake-snapshots/
 # Regenerate with `npm run harvest:buildlist`.
 buildlist-*.yml
 buildlist-*.yml.progress.json
+
+# Local VS Code workspace file
+career-ops.code-workspace
