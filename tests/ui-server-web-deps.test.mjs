@@ -5,6 +5,7 @@
 // The launcher finds web/ next to its own directory, so each test copies it and
 // the modules it imports into a throwaway tree.
 import { test } from 'node:test';
+import { listenOnSafePort } from './helpers/listen-safe-port.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,6 +13,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { describeSpawn } from './helpers/describe-spawn.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const COPIED = [
@@ -33,7 +35,7 @@ function launcherTree() {
 
 async function freePort() {
   const server = createServer();
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await listenOnSafePort(server);
   const { port } = server.address();
   await new Promise((resolve) => server.close(resolve));
   return port;
@@ -54,7 +56,7 @@ test('missing web dependencies are named, with the install command, before any U
   const dir = launcherTree();
   try {
     const run = await launch(dir);
-    assert.equal(run.status, 1);
+    assert.equal(run.status, 1, describeSpawn(run));
     assert.match(run.stderr, /Web UI dependencies are not installed/);
     assert.match(run.stderr, /npm --prefix web ci/);
     assert.doesNotMatch(run.stdout, /Web UI:/);
@@ -72,10 +74,19 @@ test('a server that exits during startup is not blamed on the port', async () =>
     writeFileSync(join(nextDir, 'package.json'), JSON.stringify({ name: 'next', version: '15.0.0', bin: { next: 'cli.js' } }));
     writeFileSync(join(dir, 'web', 'server.mjs'), 'process.exitCode = 3;\n');
     const run = await launch(dir);
-    assert.equal(run.status, 3);
+    assert.equal(run.status, 3, describeSpawn(run));
     assert.doesNotMatch(run.stderr, /Port may be occupied/);
     assert.match(run.stderr, /exited with code 3 before it was ready/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('an unknown or mistyped flag is rejected before anything starts', () => {
+  for (const arg of ['--prot=4000', '--no-opne', 'extra']) {
+    const run = spawnSync(process.execPath, [join(ROOT, 'scripts', 'ui-server.mjs'), arg], { encoding: 'utf-8', timeout: 15_000 });
+    assert.equal(run.status, 1, describeSpawn(run));
+    assert.match(run.stderr, /Unknown argument/);
+    assert.doesNotMatch(run.stdout, /Web UI:/);
   }
 });
