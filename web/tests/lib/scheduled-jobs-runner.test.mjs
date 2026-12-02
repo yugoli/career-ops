@@ -206,6 +206,14 @@ test("scheduled scan never starts without title keywords", () => {
   }
 });
 
+test("full scan command samples companies at random only when shuffle is set", () => {
+  assert.deepEqual(buildScanCommand({ engine: "full", filters: { ats: ["lever"], shuffle: true } }).args, [
+    "--since", "7", "--ats", "lever", "--limit", "150", "--json", "--shuffle",
+  ]);
+  assert.ok(!buildScanCommand({ engine: "full", filters: { shuffle: "yes" } }).args.includes("--shuffle"));
+  assert.ok(!buildScanCommand({ engine: "portals", filters: { shuffle: true } }).args.includes("--shuffle"));
+});
+
 test("scan command treats null and empty numeric filters as absent", () => {
   assert.deepEqual(buildScanCommand({ engine: "full", filters: { sinceDays: null, limitPerAts: "" } }).args, [
     "--since", "7", "--ats", "greenhouse,lever,ashby,workday", "--limit", "150", "--json",

@@ -123,9 +123,11 @@ export function buildScanCommand(job) {
     ? filters.ats.join(",")
     : "greenhouse,lever,ashby,workday";
   const limit = numericFilter(filters.limitPerAts, 150, 50, 500);
+  // A capped scan otherwise always walks the same alphabetical-first slice of each dataset.
+  const shuffle = filters.shuffle === true ? ["--shuffle"] : [];
   return {
     script: "scan-ats-full.mjs",
-    args: ["--since", String(sinceDays), "--ats", ats, "--limit", String(limit), "--json"],
+    args: ["--since", String(sinceDays), "--ats", ats, "--limit", String(limit), "--json", ...shuffle],
   };
 }
 
